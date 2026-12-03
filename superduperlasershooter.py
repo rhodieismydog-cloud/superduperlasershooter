@@ -737,6 +737,9 @@ class MiniShooter(arcade.Window):
         # Create the game window with a black background.
         super().__init__(SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE)
         self.background_color = arcade.color.BLACK
+        self.menu_click_sound = arcade.load_sound(":resources:sounds/upgrade1.wav")
+        self.laser_shoot_sound = arcade.load_sound(":resources:sounds/laser1.wav")
+        self.explosion_sound = arcade.load_sound(":resources:sounds/explosion1.wav")
         self.player = None
         self.player_list = None
         self.enemy_list = None
@@ -780,6 +783,7 @@ class MiniShooter(arcade.Window):
         self.game_over = False
         self.paused = False
         self.pause_selection = 0
+        self.win_selection = 0
         self.menu_state = "start"
         self.start_menu_selection = 0
         self.trial_selection = 0
@@ -861,6 +865,7 @@ class MiniShooter(arcade.Window):
         self.game_over = False
         self.paused = False
         self.pause_selection = 0
+        self.win_selection = 0
         self.trial_selection = 0
         self.trial_mode = False
         self.trial_boss_choice = 0
@@ -881,6 +886,7 @@ class MiniShooter(arcade.Window):
         self.explosion_textures = explosion_sheet.get_texture_grid(size=(256, 256), columns=16, count=60)
 
     def spawn_explosion(self, x, y):
+        arcade.play_sound(self.explosion_sound, volume=0.30)
         explosion = arcade.Sprite(self.explosion_textures[0], center_x=x, center_y=y, scale=0.4)
         explosion.textures = self.explosion_textures
         explosion.frame_index = 0
@@ -1093,15 +1099,29 @@ class MiniShooter(arcade.Window):
         if self.menu_state == "info":
             self.draw_info_menu()
             return
-        if self.menu_state == "trial_win":
+        if self.menu_state in ("trial_win", "game_win"):
             arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (0, 0, 0, 180))
             if self.boss_defeat_text:
                 arcade.draw_text(self.boss_defeat_text, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 60,
                                 arcade.color.WHITE, 20, anchor_x="center", bold=True)
-            arcade.draw_text("YOU WIN!", SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 60,
+            arcade.draw_text("YOU WIN!", SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 100,
                              arcade.color.WHITE, 42, anchor_x="center")
-            arcade.draw_text("Return to Menu", SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 10,
-                             arcade.color.WHITE, 24, anchor_x="center")
+
+            win_options = ["Return to Menu", "Keep Playing"]
+            menu_x = SCREEN_WIDTH / 2
+            menu_y = SCREEN_HEIGHT / 2 + 10
+            for index, option in enumerate(win_options):
+                is_selected = index == self.win_selection
+                box_left = menu_x - 180
+                box_right = menu_x + 180
+                box_top = menu_y - index * 75 + 30
+                box_bottom = menu_y - index * 75 - 30
+                fill_color = arcade.color.WHITE if is_selected else arcade.color.DARK_BLUE
+                arcade.draw_lrbt_rectangle_filled(box_left, box_right, box_bottom, box_top, fill_color)
+                arcade.draw_lrbt_rectangle_outline(box_left, box_right, box_bottom, box_top, arcade.color.WHITE, border_width=2)
+                arcade.draw_text(option, menu_x, (box_top + box_bottom) / 2,
+                                 arcade.color.BLACK if is_selected else arcade.color.WHITE,
+                                 20, anchor_x="center", anchor_y="center")
             return
 
         if self.player is None:
@@ -1449,6 +1469,7 @@ class MiniShooter(arcade.Window):
                             image_path=":resources:images/space_shooter/laserBlue01.png",
                         )
                         self.bullet_list.append(bullet)
+                    arcade.play_sound(self.laser_shoot_sound, volume=0.25)
                     self.green_shot_count += 1
                     if self.green_shot_count >= 5:
                         self.green_shot_count = 0
@@ -1456,10 +1477,12 @@ class MiniShooter(arcade.Window):
             elif self.selected_weapon == 1:
                 bullet = Bullet(self.player.center_x, self.player.top, color=arcade.color.BLUE, speed=9)
                 self.bullet_list.append(bullet)
+                arcade.play_sound(self.laser_shoot_sound, volume=0.25)
             elif self.selected_weapon == 2 and self.red_laser_unlocked:
                 if self.red_laser_cooldown <= 0.0:
                     beam = RedLaserBeam(self.player.center_x, self.player.top)
                     self.bullet_list.append(beam)
+                    arcade.play_sound(self.laser_shoot_sound, volume=0.25)
                     self.red_laser_cooldown = 0.05
                     self.red_fire_timer += self.red_laser_cooldown
                     if self.red_fire_timer >= 5.0:
@@ -1469,6 +1492,7 @@ class MiniShooter(arcade.Window):
         if self.selected_weapon == 2 and self.space_pressed and self.red_laser_cooldown == 0 and self.red_laser_unlocked:
             beam = RedLaserBeam(self.player.center_x, self.player.top)
             self.bullet_list.append(beam)
+            arcade.play_sound(self.laser_shoot_sound, volume=0.25)
             self.red_laser_cooldown = 0.05
             self.red_fire_timer += self.red_laser_cooldown
             if self.red_fire_timer >= 5.0:
@@ -1579,7 +1603,8 @@ class MiniShooter(arcade.Window):
                         self.spawn_timer = 0.0
 
                         if self.trial_mode:
-                            self.menu_state = "trial_win"
+                            self.save_high_score()
+                            self.show_start_menu()
                             self.paused = False
                             self.game_over = False
 
@@ -1622,9 +1647,13 @@ class MiniShooter(arcade.Window):
                         self.third_boss_timer = 0.0
                         self.show_boss_defeat("THIRD BOSS")
                         if self.trial_mode:
-                            self.menu_state = "trial_win"
-                            self.paused = False
-                            self.game_over = False
+                            self.save_high_score()
+                            self.show_start_menu()
+                        else:
+                            self.win_selection = 0
+                            self.menu_state = "game_win"
+                        self.paused = False
+                        self.game_over = False
                 else:
                     bullet.remove_from_sprite_lists()
 
@@ -1698,9 +1727,12 @@ class MiniShooter(arcade.Window):
         if self.menu_state == "start":
             if key in (arcade.key.UP, arcade.key.W):
                 self.start_menu_selection = max(0, self.start_menu_selection - 1)
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
             elif key in (arcade.key.DOWN, arcade.key.S):
                 self.start_menu_selection = min(4, self.start_menu_selection + 1)
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
             elif key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE):
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
                 if self.start_menu_selection == 0:
                     self.start_game()
                 elif self.start_menu_selection == 1:
@@ -1716,9 +1748,12 @@ class MiniShooter(arcade.Window):
         if self.menu_state == "trial_select":
             if key in (arcade.key.UP, arcade.key.W):
                 self.trial_selection = max(0, self.trial_selection - 1)
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
             elif key in (arcade.key.DOWN, arcade.key.S):
                 self.trial_selection = min(3, self.trial_selection + 1)
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
             elif key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE):
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
                 if self.trial_selection == 0:
                     self.start_trial(0)
                 elif self.trial_selection == 1:
@@ -1731,13 +1766,28 @@ class MiniShooter(arcade.Window):
 
         if self.menu_state in ("keybinds", "info"):
             if key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE, arcade.key.ESCAPE):
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
                 self.menu_state = "start"
             return
 
-        if self.menu_state == "trial_win":
-            if key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE):
-                self.show_start_menu()
-            elif key == arcade.key.R:
+        if self.menu_state in ("trial_win", "game_win"):
+            if key in (arcade.key.UP, arcade.key.W):
+                self.win_selection = max(0, self.win_selection - 1)
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
+            elif key in (arcade.key.DOWN, arcade.key.S):
+                self.win_selection = min(1, self.win_selection + 1)
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
+            elif key in (arcade.key.ENTER, arcade.key.RETURN, arcade.key.SPACE):
+                arcade.play_sound(self.menu_click_sound, volume=0.35)
+                if self.win_selection == 0:
+                    self.show_start_menu()
+                else:
+                    self.trial_mode = False
+                    self.trial_boss_choice = 0
+                    self.menu_state = "game"
+                    self.game_over = False
+                    self.paused = False
+            elif key == arcade.key.R and self.menu_state == "trial_win":
                 self.start_trial(self.trial_boss_choice)
             return
 
@@ -1816,6 +1866,7 @@ class MiniShooter(arcade.Window):
                         image_path=":resources:images/space_shooter/laserBlue01.png",
                     )
                     self.bullet_list.append(bullet)
+                arcade.play_sound(self.laser_shoot_sound, volume=0.25)
                 self.green_shot_count += 1
                 if self.green_shot_count >= 5:
                     self.green_shot_count = 0
@@ -1823,6 +1874,7 @@ class MiniShooter(arcade.Window):
             elif self.selected_weapon == 1:
                 bullet = Bullet(self.player.center_x, self.player.top, color=arcade.color.BLUE, speed=9)
                 self.bullet_list.append(bullet)
+                arcade.play_sound(self.laser_shoot_sound, volume=0.25)
             elif self.selected_weapon == 2:
                 if self.red_laser_cooldown > 0.0:
                     return

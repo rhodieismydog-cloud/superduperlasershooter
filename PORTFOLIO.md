@@ -27,7 +27,7 @@ I set up the screen fuctions.
 ### Best and worst Copilot moment (150–250 words)
 [Two Vibe Log entries. Quote each prompt. What happened, what you changed,
 what you learned. Use your Lab 25 audit numbers.]
-Best co pilot moment was when I set up the enemy bosses the worst moment was when co pilot couldn't figure out the lasers 
+Best co pilot moment was when I set up the enemy bosses the worst moment was when co pilot couldn't figure out the lasers directions
 
 ### What's next (100–150 words)
 [What you'd build or learn next. Your rule for next year's class.]
