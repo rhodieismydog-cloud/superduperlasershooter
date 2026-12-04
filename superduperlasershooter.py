@@ -12,8 +12,8 @@ import os
 import random          # your Enemy class (TODO 5) will use this
 import arcade
 
-SCREEN_WIDTH = 800
-SCREEN_HEIGHT = 600
+SCREEN_WIDTH = 1000
+SCREEN_HEIGHT = 800
 SCREEN_TITLE = "Super Duper Laser Shooter!"
 HIGH_SCORE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mini_shooter_high_score.txt")
 
@@ -112,7 +112,7 @@ class Enemy(arcade.Sprite):
 
 class BombStrikeEnemy(arcade.Sprite):
     def __init__(self, target):
-        super().__init__(":resources:images/space_shooter/playerShip2_orange.png", scale=0.5)
+        super().__init__(":resources:images/space_shooter/playerShip1_blue.png", scale=0.5)
         self.target = target
         self.center_x = random.randint(80, SCREEN_WIDTH - 80)
         self.center_y = SCREEN_HEIGHT - 20
@@ -1315,6 +1315,7 @@ class MiniShooter(arcade.Window):
                 right_nest.parent = self
                 self.third_boss_nest_list.append(left_nest)
                 self.third_boss_nest_list.append(right_nest)
+                self.player.health = self.player.max_health
                 self.red_laser_unlocked = True
             return
 
@@ -1352,6 +1353,7 @@ class MiniShooter(arcade.Window):
         self.third_boss_nest_list.append(left_nest)
         self.third_boss_nest_list.append(right_nest)
         self.third_boss_spawned = True
+        self.player.health = self.player.max_health
         self.red_laser_unlocked = True
 
     def spawn_meteor(self):
